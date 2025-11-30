@@ -38,13 +38,8 @@
         "origin": false
       },
       "eas": {
-        "projectId": "e2b8f35d-d7f2-4dd8-9790-28c49959ecf1"
-      },
-      "EXPO_PUBLIC_SUPABASE_URL": "https://qoomcnoslubpqpomzewb.supabase.co",
-      "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFvb21jbm9zbHVicHFwb216ZXdiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM1ODQxNzIsImV4cCI6MjA3OTE2MDE3Mn0.ArgMfh0DbvwkBVtRf3ikJVvRxCyMdfqUQwSh6KARApc",
-      "EXPO_PUBLIC_SUPABASE_COMPANY_KEY": "",
-      "EXPO_PUBLIC_SUPABASE_SNAPSHOT_TABLE": "",
-      "EXPO_PUBLIC_SUPABASE_EXPORT_BUCKET": ""
+        "projectId": ""
+      }
     }
   }
 }

@@ -831,13 +831,47 @@ export default function ProductSelectionModal() {
     });
   };
 
-  const handleQuantityInputChange = (key: string, value: string) => {
-    const sanitized = value.replace(/[^0-9]/g, '');
+  const handleQuantityInputChange = (item: CartItem, value: string) => {
+    // Allow decimals while typing; keep only first dot
+    let sanitized = value.replace(/[^0-9.]/g, '');
+    const dotIndex = sanitized.indexOf('.');
+    if (dotIndex !== -1) {
+      sanitized =
+        sanitized.slice(0, dotIndex + 1) +
+        sanitized
+          .slice(dotIndex + 1)
+          .replace(/\./g, '');
+    }
+
+    const key = getQuantityKey(item.productId, item.variantId ?? null);
     setQuantityInputs((prev) => ({ ...prev, [key]: sanitized }));
+
+    // Push live quantity updates so totals refresh while typing
+    if (!sanitized) {
+      return;
+    }
+
+    const parsed = Number.parseFloat(sanitized);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      return;
+    }
+
+    if (parsed !== item.quantity) {
+      updateQuantity(item.productId, item.variantId ?? null, parsed);
+    }
   };
 
   const handleQuantityInputCommit = (item: CartItem, value: string) => {
-    const sanitized = value.replace(/[^0-9]/g, '');
+    let sanitized = value.replace(/[^0-9.]/g, '');
+    const dotIndex = sanitized.indexOf('.');
+    if (dotIndex !== -1) {
+      sanitized =
+        sanitized.slice(0, dotIndex + 1) +
+        sanitized
+          .slice(dotIndex + 1)
+          .replace(/\./g, '');
+    }
+
     const key = getQuantityKey(item.productId, item.variantId ?? null);
 
     if (!sanitized) {
@@ -845,7 +879,7 @@ export default function ProductSelectionModal() {
       return;
     }
 
-    const parsed = Number(sanitized);
+    const parsed = Number.parseFloat(sanitized);
 
     if (!Number.isFinite(parsed) || parsed <= 0) {
       Toast.show({ type: 'error', text1: t('Enter a valid quantity') });
@@ -1488,7 +1522,7 @@ export default function ProductSelectionModal() {
                               activeQuantityKey === quantityKey && styles.quantityInputFocused,
                             ]}
                             value={quantityValue}
-                            onChangeText={(text) => handleQuantityInputChange(quantityKey, text)}
+                            onChangeText={(text) => handleQuantityInputChange(item, text)}
                             onFocus={() => setActiveQuantityKey(quantityKey)}
                             onBlur={() => {
                               setActiveQuantityKey(null);

@@ -21,6 +21,7 @@ import * as SecureStore from 'expo-secure-store';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Toast from 'react-native-toast-message';
+import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage, Language } from '../../contexts/LanguageContext';
 import { useShop } from '../../contexts/ShopContext';
@@ -114,6 +115,7 @@ const CACHE_SCHEDULE_KEY = 'pos.cacheSchedule';
 
 export default function SettingsScreen() {
   const { user: currentUser, logout, updateUserName } = useAuth();
+  const router = useRouter();
   const { t, language, setLanguage } = useLanguage();
   const { profile: shopProfile, saveProfile: saveShopProfile } = useShop();
   const { clearProducts, products: rawProducts, jazzCashProfitSettings, refreshData } = useData();
@@ -174,9 +176,8 @@ export default function SettingsScreen() {
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [isTogglingBiometric, setIsTogglingBiometric] = useState(false);
 
-  // User management is now done through the admin panel (Supabase)
-  // Disable local user management since it uses the old SQLite system
-  const canManageUsers = false;
+  // Local user management is enabled for offline mode
+  const canManageUsers = true;
   const isShopDirty =
     shopName !== shopProfile.shopName ||
     shopOwner !== shopProfile.ownerName ||
@@ -411,14 +412,12 @@ export default function SettingsScreen() {
     setIsSyncing(true);
     try {
       await synchronizeNow();
-      const syncState = await db.getSyncState('snapshot');
-      if (syncState) {
-        setLastSync({
-          pushed: syncState.lastPushedAt ?? null,
-          pulled: syncState.lastPulledAt ?? null,
-        });
-      }
-      Toast.show({ type: 'success', text1: t('Cloud sync complete') });
+      setLastSync({ pushed: null, pulled: null });
+      Toast.show({
+        type: 'info',
+        text1: t('Cloud sync disabled'),
+        text2: t('App is running fully offline.'),
+      });
     } catch (error) {
       console.error('Cloud sync failed', error);
       Toast.show({
@@ -1122,13 +1121,14 @@ export default function SettingsScreen() {
       return;
     }
 
-    if (!editingUser && !formPin.trim()) {
+    const normalizedPin = formPin.trim();
+    if (!editingUser && !normalizedPin) {
       Toast.show({ type: 'error', text1: t('PIN is required for new users') });
       return;
     }
 
-    if (formPin && formPin.length < 4) {
-      Toast.show({ type: 'error', text1: t('PIN must be at least 4 digits') });
+    if (normalizedPin && normalizedPin.length !== 6) {
+      Toast.show({ type: 'error', text1: t('PIN must be 6 digits') });
       return;
     }
 
@@ -1144,15 +1144,15 @@ export default function SettingsScreen() {
         };
 
         // Only update PIN if a new one is provided
-        if (formPin.trim()) {
-          updates.pinHash = await hashPin(formPin.trim());
+        if (normalizedPin) {
+          updates.pinHash = await hashPin(normalizedPin);
         }
 
         await db.updateUser(editingUser.id, updates);
         Toast.show({ type: 'success', text1: t('User updated successfully') });
       } else {
         // Create new user
-        const pinHash = await hashPin(formPin.trim());
+        const pinHash = await hashPin(normalizedPin);
         await db.createUser({
           name: formName.trim(),
           email: formEmail.trim() || undefined,

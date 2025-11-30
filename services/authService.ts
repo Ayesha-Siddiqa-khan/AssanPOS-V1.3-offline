@@ -9,9 +9,9 @@ const SESSION_USER_KEY = 'pos.session.user';
 const BIOMETRIC_PREFERENCE_KEY = 'pos.session.biometric.enabled';
 const BIOMETRIC_USER_KEY = 'pos.session.biometric.userId';
 
-// DEPRECATED: This file is no longer used for authentication
-// Authentication is now handled by keyAuthService.ts with Supabase
-// This file is kept only for the hashPin utility function used in settings
+// DEPRECATED: This file is no longer used for primary authentication.
+// Auth now lives in keyAuthService.ts using local/offline storage.
+// This file remains for biometric helpers and the hashPin utility used in settings.
 
 type ActiveSession = {
   token: string;
@@ -29,11 +29,11 @@ export type AuthenticatedUser = {
   biometricEnabled: boolean;
 };
 
-// DEPRECATED: SQLite-based authentication is no longer used
-// Authentication is now handled by Supabase (see keyAuthService.ts)
+// DEPRECATED: SQLite-based authentication helpers are no longer used for login
+// Authentication is handled by keyAuthService (offline, local DB)
 export async function initializeAuthLayer() {
-  // No longer needed - authentication is handled by Supabase
-  console.log('[authService] Deprecated - authentication now handled by Supabase');
+  // No longer needed - authentication is handled by keyAuthService
+  console.log('[authService] Deprecated - authentication now handled by keyAuthService');
 }
 
 export async function hashPin(pin: string) {
@@ -101,7 +101,7 @@ export async function getBiometricUserId(): Promise<string | null> {
   if (!value) {
     return null;
   }
-  // Return the value as string (Supabase UUID)
+  // Return the value as string
   return value;
 }
 
@@ -134,9 +134,9 @@ export async function shouldAutoPromptBiometric(): Promise<boolean> {
 }
 
 export async function recreateSessionForUser(userId: string): Promise<any | null> {
-  // This function now delegates to keyAuthService for Supabase users
-  const { recreateSessionForUser: recreateSupabaseSession } = require('./keyAuthService');
-  return await recreateSupabaseSession(userId);
+  // This function now delegates to keyAuthService for offline/local users
+  const { recreateSessionForUser: recreateLocalSession } = require('./keyAuthService');
+  return await recreateLocalSession(userId);
 }
 
 async function createSession(userId: number): Promise<ActiveSession> {

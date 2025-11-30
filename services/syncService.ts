@@ -1,11 +1,8 @@
 import * as SecureStore from 'expo-secure-store';
 import * as Application from 'expo-application';
-import { supabase } from '../lib/supabaseClient';
 import { db } from '../lib/database';
 
 const DEVICE_ID_KEY = 'pos.device.id';
-const COMPANY_KEY = process.env.EXPO_PUBLIC_SUPABASE_COMPANY_KEY || 'default';
-const SNAPSHOT_TABLE = process.env.EXPO_PUBLIC_SUPABASE_SNAPSHOT_TABLE || 'pos_sync_snapshots';
 
 type DatasetShape = {
   products: any[];
@@ -24,26 +21,8 @@ class CloudSyncService {
   private readonly intervalMs: number = Number(process.env.EXPO_PUBLIC_SYNC_INTERVAL_MS || 30000);
 
   async start() {
-    // Cloud sync disabled - Supabase is used only for authentication
-    // Enable this when you're ready to set up data synchronization
-    console.log('[cloud-sync] Cloud sync is disabled. Using local SQLite only.');
-    return;
-    
-    /* Uncomment to enable cloud sync
-    if (!supabase) {
-      return;
-    }
-    if (this.timer) {
-      return;
-    }
-
-    await this.syncNow();
-    this.timer = setInterval(() => {
-      this.syncNow().catch((error) => {
-        console.warn('[cloud-sync] Periodic sync failed', error);
-      });
-    }, this.intervalMs);
-    */
+    // Cloud sync removed; app now runs fully offline.
+    console.log('[cloud-sync] Disabled (offline mode).');
   }
 
   stop() {
@@ -54,78 +33,7 @@ class CloudSyncService {
   }
 
   async syncNow() {
-    // Cloud sync disabled - Supabase is used only for authentication
-    // To enable cloud sync, you need to create the pos_sync_snapshots table in Supabase
-    console.log('[cloud-sync] Sync skipped - feature disabled');
-    return;
-  }
-
-  // Original syncNow implementation (disabled)
-  private async _syncNow_disabled() {
-    if (!supabase || this.syncing) {
-      return;
-    }
-
-    this.syncing = true;
-    try {
-      const deviceId = await getDeviceId();
-      await this.pushSnapshot(deviceId);
-      await this.pullSnapshot(deviceId);
-    } catch (error) {
-      console.warn('[cloud-sync] Sync error', error);
-    } finally {
-      this.syncing = false;
-    }
-  }
-
-  private async pushSnapshot(deviceId: string) {
-    const dataset = await exportDataset();
-    const payload = {
-      company_key: COMPANY_KEY,
-      device_id: deviceId,
-      payload: dataset,
-      updated_at: new Date().toISOString(),
-    };
-
-    const { error } = await supabase!
-      .from(SNAPSHOT_TABLE)
-      .upsert(payload, { onConflict: 'company_key' });
-
-    if (error) {
-      throw error;
-    }
-
-    await db.upsertSyncState('snapshot', {
-      lastPushedAt: payload.updated_at,
-    });
-  }
-
-  private async pullSnapshot(deviceId: string) {
-    const { data, error } = await supabase!
-      .from(SNAPSHOT_TABLE)
-      .select('payload, updated_at, device_id')
-      .eq('company_key', COMPANY_KEY)
-      .single();
-
-    if (error) {
-      if (error.code === 'PGRST116') {
-        return;
-      }
-      throw error;
-    }
-
-    const syncState = await db.getSyncState('snapshot');
-    if (syncState?.lastPulledAt && data.updated_at <= syncState.lastPulledAt) {
-      return;
-    }
-
-    if (data.device_id === deviceId) {
-      await db.upsertSyncState('snapshot', { lastPulledAt: data.updated_at });
-      return;
-    }
-
-    await importDataset(data.payload as DatasetShape);
-    await db.upsertSyncState('snapshot', { lastPulledAt: data.updated_at });
+    console.log('[cloud-sync] Sync skipped - offline mode only.');
   }
 }
 

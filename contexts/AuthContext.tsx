@@ -49,15 +49,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           console.log('[AuthContext] App became active - checking user status');
           const updatedUser = await checkUserStatus();
           
-          if (!updatedUser) {
-            // User has been deactivated
-            setUser(null);
-            Alert.alert(
-              'Account Deactivated',
-              `Your account has been deactivated. Please contact support at ${SUPPORT_PHONE} for assistance.`,
-              [{ text: 'OK' }]
-            );
-          } else {
+          // Keep existing session even if remote status check fails
+          if (updatedUser) {
             setUser(updatedUser);
           }
         } catch (error) {
@@ -84,15 +77,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.log('[AuthContext] Periodic user status check');
         const updatedUser = await checkUserStatus();
         
-        if (!updatedUser) {
-          // User has been deactivated
-          setUser(null);
-          Alert.alert(
-            'Account Deactivated',
-            `Your account has been deactivated. Please contact support at ${SUPPORT_PHONE} for assistance.`,
-            [{ text: 'OK' }]
-          );
-        } else {
+        // Keep existing session even if remote status check fails
+        if (updatedUser) {
           setUser(updatedUser);
         }
       } catch (error) {
@@ -134,14 +120,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUser(sessionUser);
           try {
             const updatedUser = await checkUserStatus();
-            if (!updatedUser) {
-              Alert.alert(
-                'Account Deactivated',
-                `Your account has been deactivated. Please contact support at ${SUPPORT_PHONE} for assistance.`,
-                [{ text: 'OK' }]
-              );
-              setUser(null);
-            } else {
+            if (updatedUser) {
               setUser(updatedUser);
             }
           } catch (error: any) {

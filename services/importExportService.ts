@@ -3,11 +3,9 @@ import * as Sharing from 'expo-sharing';
 import * as TaskManager from 'expo-task-manager';
 import * as BackgroundFetch from 'expo-background-fetch';
 import Papa from 'papaparse';
-import { Buffer } from 'buffer';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { db } from '../lib/database';
-import { supabase } from '../lib/supabaseClient';
 import {
   readAsStringAsync,
   writeAsStringAsync,
@@ -18,7 +16,6 @@ import {
 } from 'expo-file-system/legacy';
 
 const EXPORT_TASK = 'pos-export-task';
-const EXPORT_BUCKET = process.env.EXPO_PUBLIC_SUPABASE_EXPORT_BUCKET || 'pos-exports';
 const INVENTORY_BACKUP_DIR_KEY = 'inventory.downloadDirUri';
 const INVENTORY_BACKUP_META_KEY = 'inventory.lastBackupMeta';
 const DOWNLOAD_DIR_NAME = 'Download';
@@ -507,33 +504,12 @@ const parseInventoryBackupContent = (fileContent: string): ParsedInventoryBackup
 };
 
 async function buildInventorySnapshot(): Promise<InventorySnapshot> {
-  let source: 'local' | 'remote' = 'local';
-  let remoteProducts: any[] | undefined;
-
-  if (supabase) {
-    const snapshot = await supabase
-      .from(process.env.EXPO_PUBLIC_SUPABASE_SNAPSHOT_TABLE || 'pos_sync_snapshots')
-      .select('payload')
-      .eq('company_key', process.env.EXPO_PUBLIC_SUPABASE_COMPANY_KEY || 'default')
-      .maybeSingle();
-
-    if (!snapshot.error) {
-      const payload = snapshot.data?.payload;
-      if (payload && Array.isArray(payload.products)) {
-        remoteProducts = payload.products;
-        source = 'remote';
-      }
-    } else {
-      console.warn('Unable to read remote snapshot before export', snapshot.error);
-    }
-  }
-
   const localData = await db.getAllProducts();
-  const products = normalizeProductsForExport(remoteProducts ?? localData);
+  const products = normalizeProductsForExport(localData);
   return {
     version: INVENTORY_SNAPSHOT_VERSION,
     exportedAt: new Date().toISOString(),
-    source,
+    source: 'local',
     productCount: products.length,
     products,
   };
@@ -567,24 +543,6 @@ export async function exportDataSnapshot(fileName?: string, options?: ExportSnap
   const fileUri = `${exportDir}${sanitizedName}`;
 
   await writeAsStringAsync(fileUri, serialized, { encoding: EncodingType.UTF8 });
-
-  if (supabase) {
-    const baseName = fileUri.split('/').pop();
-    if (baseName) {
-      const fileContent = await readAsStringAsync(fileUri, {
-        encoding: EncodingType.Base64,
-      });
-      const { error } = await supabase.storage
-        .from(EXPORT_BUCKET)
-        .upload(baseName, Buffer.from(fileContent, 'base64'), {
-          contentType: SNAPSHOT_MIME_TYPE,
-          upsert: true,
-        });
-      if (error) {
-        console.warn('Failed to upload export to Supabase storage', error);
-      }
-    }
-  }
 
   if (interactive && (await Sharing.isAvailableAsync())) {
     await Sharing.shareAsync(fileUri, { mimeType: SNAPSHOT_MIME_TYPE });
