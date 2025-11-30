@@ -179,6 +179,22 @@ export default function ProductSelectionModal() {
     });
   }, [cart, activeQuantityKey]);
 
+  // Keep cart quantities in sync even if the user doesn't blur the input
+  useEffect(() => {
+    cart.forEach((item) => {
+      const key = getQuantityKey(item.productId, item.variantId ?? null);
+      const rawValue = quantityInputs[key];
+      if (rawValue == null) return;
+
+      const { parsed } = parseQuantityInput(rawValue);
+      if (!parsed) return;
+
+      if (parsed !== item.quantity) {
+        updateQuantity(item.productId, item.variantId ?? null, parsed);
+      }
+    });
+  }, [cart, quantityInputs, updateQuantity]);
+
   useEffect(() => {
     // Removed initial auto-focus to prevent keyboard popping up by default
   }, []);
@@ -816,72 +832,59 @@ export default function ProductSelectionModal() {
 
   type CartItem = (typeof cart)[number];
 
+  const sanitizeQuantityInput = (value: string) =>
+    value
+      .replace(/[^\d.]/g, '')
+      // Keep only the first decimal point
+      .replace(/(\..*)\./g, '$1');
+
+  const parseQuantityInput = (value: string) => {
+    const sanitized = sanitizeQuantityInput(value);
+    const parsed = Number(sanitized);
+    return {
+      sanitized,
+      parsed: Number.isFinite(parsed) && parsed > 0 ? parsed : null,
+    };
+  };
+
   const handleStepQuantity = (item: CartItem, delta: number) => {
     const nextQuantity = item.quantity + delta;
     const key = getQuantityKey(item.productId, item.variantId ?? null);
     updateQuantity(item.productId, item.variantId ?? null, nextQuantity);
     setQuantityInputs((prev) => {
       const updated = { ...prev };
-      if (nextQuantity > 0) {
-        updated[key] = String(nextQuantity);
-      } else {
-        delete updated[key];
-      }
-      return updated;
-    });
-  };
+        const handleQuantityInputChange = (key: string, value: string, item: CartItem) => {
+          const { sanitized, parsed } = parseQuantityInput(value);
+          setQuantityInputs((prev) => ({ ...prev, [key]: sanitized }));
 
-  const handleQuantityInputChange = (item: CartItem, value: string) => {
-    // Allow decimals while typing; keep only first dot
-    let sanitized = value.replace(/[^0-9.]/g, '');
-    const dotIndex = sanitized.indexOf('.');
-    if (dotIndex !== -1) {
-      sanitized =
-        sanitized.slice(0, dotIndex + 1) +
-        sanitized
-          .slice(dotIndex + 1)
-          .replace(/\./g, '');
-    }
-
-    const key = getQuantityKey(item.productId, item.variantId ?? null);
-    setQuantityInputs((prev) => ({ ...prev, [key]: sanitized }));
-
-    // Push live quantity updates so totals refresh while typing
-    if (!sanitized) {
+          // Apply quantity as the user types so totals stay in sync without needing blur
+          if (parsed && parsed !== item.quantity) {
       return;
     }
 
     const parsed = Number.parseFloat(sanitized);
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-      return;
-    }
+        const handleQuantityInputCommit = (item: CartItem, value: string) => {
+          const { sanitized, parsed } = parseQuantityInput(value);
+          const key = getQuantityKey(item.productId, item.variantId ?? null);
 
-    if (parsed !== item.quantity) {
-      updateQuantity(item.productId, item.variantId ?? null, parsed);
-    }
-  };
+          if (!parsed) {
+            Toast.show({ type: 'error', text1: t('Enter a valid quantity') });
+            setQuantityInputs((prev) => ({ ...prev, [key]: String(item.quantity) }));
+            return;
+          }
 
-  const handleQuantityInputCommit = (item: CartItem, value: string) => {
-    let sanitized = value.replace(/[^0-9.]/g, '');
-    const dotIndex = sanitized.indexOf('.');
-    if (dotIndex !== -1) {
-      sanitized =
-        sanitized.slice(0, dotIndex + 1) +
-        sanitized
-          .slice(dotIndex + 1)
-          .replace(/\./g, '');
-    }
-
-    const key = getQuantityKey(item.productId, item.variantId ?? null);
-
-    if (!sanitized) {
-      setQuantityInputs((prev) => ({ ...prev, [key]: String(item.quantity) }));
-      return;
-    }
-
+          updateQuantity(item.productId, item.variantId ?? null, parsed);
+          setQuantityInputs((prev) => ({ ...prev, [key]: String(parsed) }));
+        };
     const parsed = Number.parseFloat(sanitized);
 
     if (!Number.isFinite(parsed) || parsed <= 0) {
+=======
+    const { sanitized, parsed } = parseQuantityInput(value);
+    const key = getQuantityKey(item.productId, item.variantId ?? null);
+
+    if (!parsed) {
+>>>>>>> ba428be3bde92da56cb681c95caf5559aefcb918
       Toast.show({ type: 'error', text1: t('Enter a valid quantity') });
       setQuantityInputs((prev) => ({ ...prev, [key]: String(item.quantity) }));
       return;
@@ -1522,14 +1525,14 @@ export default function ProductSelectionModal() {
                               activeQuantityKey === quantityKey && styles.quantityInputFocused,
                             ]}
                             value={quantityValue}
-                            onChangeText={(text) => handleQuantityInputChange(item, text)}
+                            onChangeText={(text) => handleQuantityInputChange(quantityKey, text, item)}
                             onFocus={() => setActiveQuantityKey(quantityKey)}
                             onBlur={() => {
                               setActiveQuantityKey(null);
                               handleQuantityInputCommit(item, quantityValue);
                             }}
                             onSubmitEditing={() => handleQuantityInputCommit(item, quantityValue)}
-                            keyboardType="number-pad"
+                            keyboardType="decimal-pad"
                             returnKeyType="done"
                           />
                           <TouchableOpacity
